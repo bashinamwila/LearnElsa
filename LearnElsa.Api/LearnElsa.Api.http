@@ -1,0 +1,74 @@
+@LearnElsa.Api_HostAddress = http://localhost:5003
+
+GET {{LearnElsa.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+POST {{LearnElsa.Api_HostAddress}}/api/salaryadvanceapprovalworkflow/submit-application/1495/Dennis/5000
+
+###
+
+POST {{LearnElsa.Api_HostAddress}}/api/salaryadvanceapprovalworkflow/approve-application/1495/false
+
+
+###
+POST {{LearnElsa.Api_HostAddress}}/api/helloworkflow/start-workflow/Dennis
+
+
+### Start Organisation Settings Workflow
+POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/start/ORG-001
+
+### Get Organisation Settings Workflow Status
+GET {{LearnElsa.Api_HostAddress}}/api/organisationsettings/status/ORG-001
+Accept: application/json
+
+### Resume Work Locations Task
+POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/ORG-001/WorkLocations
+Content-Type: application/json
+
+{
+  "data": {
+    "workLocations": [
+      {
+        "name": "Head Office",
+        "address": "123 Main Street, Lusaka",
+        "latitude": -15.4167,
+        "longitude": 28.2833,
+        "radiusMetres": 100,
+        "isActive": true,
+        "exitBufferMetres": 20,
+        "timeZoneId": "Africa/Lusaka"
+      }
+    ]
+  }
+}
+
+### Resume Banking Details Task
+POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/ORG-001/BankingDetails
+Content-Type: application/json
+
+{
+  "data": {
+    "bankId": "ZANACO",
+    "accountNumber": "1234567890",
+    "branchId": 1,
+    "accountName": "Acme Corp Ltd"
+  }
+}
+
+### Resume Statutory And Compliance Details Task
+POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/ORG-001/StatutoryAndComplianceDetails
+Content-Type: application/json
+
+{
+  "data": {
+    "TPIN": "1000123456",
+    "NAPSAAccountNumber": "NAP-987654",
+    "NHIMAAccountNumber": "NHI-112233"
+  }
+}
+
+### Worklocations
+GET {{LearnElsa.Api_HostAddress}}/api/organisationsettings/work-locations
+
