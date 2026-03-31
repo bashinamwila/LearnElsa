@@ -13,9 +13,6 @@ namespace LearnElsa.BusinessLibrary
         // --- Identity ---
         public partial int Id { get; private set; }
 
-        [Required]
-        public partial Guid OrganisationId { get; set; }
-
         // --- Basic Info ---
         [Required]
         public partial string Name { get; set; }
@@ -53,7 +50,6 @@ namespace LearnElsa.BusinessLibrary
         protected override void AddBusinessRules()
         {
             base.AddBusinessRules();
-            // Note: Required rules for Name and OrganisationId are handled by [Required] attribute with CslaImplementProperties
             BusinessRules.AddRule(new Csla.Rules.CommonRules.MinValue<double>(RadiusMetresProperty, 10.0)); // min 10m radius
             BusinessRules.AddRule(new ValidCoordinatesRule(LatitudeProperty, LongitudeProperty));
         }
@@ -75,7 +71,6 @@ namespace LearnElsa.BusinessLibrary
             using (BypassPropertyChecks)
             {
                 Id = data.Id;
-                OrganisationId = data.OrganisationId;
                 Name = data.Name;
                 Address = data.Address;
                 Latitude = data.Latitude;
@@ -98,7 +93,6 @@ namespace LearnElsa.BusinessLibrary
             {
                 var data = new WorkLocationDto
                 {
-                    OrganisationId = OrganisationId,
                     Name = Name,
                     Address = Address,
                     Latitude = Latitude,
@@ -126,7 +120,6 @@ namespace LearnElsa.BusinessLibrary
                 var data = new WorkLocationDto
                 {
                     Id = Id,
-                    OrganisationId = OrganisationId,
                     Name = Name,
                     Address = Address,
                     Latitude = Latitude,
@@ -151,7 +144,6 @@ namespace LearnElsa.BusinessLibrary
             using (BypassPropertyChecks)
             {
                 Id = data.Id;
-                OrganisationId = data.OrganisationId;
                 Name = data.Name;
                 Address = data.Address;
                 Latitude = data.Latitude;

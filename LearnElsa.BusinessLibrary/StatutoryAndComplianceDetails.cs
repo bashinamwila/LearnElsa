@@ -9,12 +9,10 @@ using System.Threading.Tasks;
 namespace LearnElsa.BusinessLibrary
 {
     [CslaImplementProperties]
+    [Serializable]
     public partial class StatutoryAndComplianceDetails :
         BusinessBase<StatutoryAndComplianceDetails>
     {
-        [Required]
-        public partial string OrganisationId { get; set; }
-
         [Required]
         public partial string TPIN { get; set; }
         [Required]
@@ -29,12 +27,11 @@ namespace LearnElsa.BusinessLibrary
         private void Create() { }
 
         [Fetch]
-        private async Task FetchAsync(string organisationId, [Inject] IStatutoryAndComplianceDetailsDal dal)
+        private async Task FetchAsync([Inject] IStatutoryAndComplianceDetailsDal dal)
         {
-            var data = await dal.FetchAsync(organisationId);
+            var data = await dal.FetchAsync();
             using (BypassPropertyChecks)
             {
-                OrganisationId = data.OrganisationId;
                 TPIN = data.TPIN;
                 NAPSAAccountNumber = data.NAPSAAccountNumber;
                 NHIMAAccountNumber = data.NHIMAAccountNumber;
@@ -49,7 +46,6 @@ namespace LearnElsa.BusinessLibrary
             {
                 var data = new StatutoryAndComplianceDetailsDto
                 {
-                    OrganisationId = OrganisationId,
                     TPIN = TPIN,
                     NAPSAAccountNumber = NAPSAAccountNumber,
                     NHIMAAccountNumber = NHIMAAccountNumber
@@ -66,7 +62,6 @@ namespace LearnElsa.BusinessLibrary
             {
                 var data = new StatutoryAndComplianceDetailsDto
                 {
-                    OrganisationId = OrganisationId,
                     TPIN = TPIN,
                     NAPSAAccountNumber = NAPSAAccountNumber,
                     NHIMAAccountNumber = NHIMAAccountNumber,

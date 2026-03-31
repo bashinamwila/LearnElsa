@@ -5,16 +5,25 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using LearnElsa.BusinessLibrary;
 
 namespace LearnElsa.DalSqlite
 {
     public class WorkLocationDal : IWorkLocationDal
     {
         private readonly LearnElsaDbContext _ctx;
+        private readonly ITenantResolver<TenantInfo> _tenantResolver;
 
-        public WorkLocationDal(LearnElsaDbContext ctx)
+        public WorkLocationDal(LearnElsaDbContext ctx, ITenantResolver<TenantInfo> tenantResolver)
         {
             _ctx = ctx;
+            _tenantResolver = tenantResolver;
+        }
+
+        private async Task<string> GetTenantIdAsync()
+        {
+            var tenant = await _tenantResolver.GetTenantAsync();
+            return tenant?.Id ?? string.Empty;
         }
 
         public async Task<WorkLocationDto> GetAsync(int id)
@@ -23,27 +32,15 @@ namespace LearnElsa.DalSqlite
             return entity == null ? new WorkLocationDto() : ToDto(entity);
         }
 
-        public async Task<List<WorkLocationDto>> FetchAsync(string organisationId)
-        {
-            if (!Guid.TryParse(organisationId, out var orgId)) return new List<WorkLocationDto>();
-
-            var list = await _ctx.WorkLocations.AsNoTracking()
-                .Where(x => x.OrganisationId == orgId)
-                .ToListAsync();
-            return list.Select(ToDto).ToList();
-        }
-
-
         public async Task<List<WorkLocationDto>> FetchAsync()
         {
-            
-
-            var list = await _ctx.WorkLocations.AsNoTracking()
-                  .ToListAsync();
+            var list = await _ctx.WorkLocations.AsNoTracking().ToListAsync();
             return list.Select(ToDto).ToList();
         }
+
         public async Task InsertAsync(WorkLocationDto data)
         {
+            data.TenantId = await GetTenantIdAsync();
             data.LastChanged = GenerateNewTimeStamp();
             var entity = ToEntity(data);
             _ctx.WorkLocations.Add(entity);
@@ -76,7 +73,7 @@ namespace LearnElsa.DalSqlite
         private static WorkLocationDto ToDto(WorkLocationEntity x) => new()
         {
             Id = x.Id,
-            OrganisationId = x.OrganisationId,
+            TenantId = x.TenantId,
             Name = x.Name,
             Address = x.Address,
             Latitude = x.Latitude,
@@ -94,7 +91,7 @@ namespace LearnElsa.DalSqlite
         private static WorkLocationEntity ToEntity(WorkLocationDto x) => new()
         {
             Id = x.Id,
-            OrganisationId = x.OrganisationId,
+            TenantId = x.TenantId,
             Name = x.Name,
             Address = x.Address,
             Latitude = x.Latitude,
@@ -111,7 +108,6 @@ namespace LearnElsa.DalSqlite
 
         private static void UpdateEntityFromDto(WorkLocationEntity entity, WorkLocationDto dto)
         {
-            entity.OrganisationId = dto.OrganisationId;
             entity.Name = dto.Name;
             entity.Address = dto.Address;
             entity.Latitude = dto.Latitude;

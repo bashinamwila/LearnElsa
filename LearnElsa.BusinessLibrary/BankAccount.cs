@@ -1,13 +1,15 @@
-﻿using Csla;
+using Csla;
 using ElsaLessons.Dal;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace LearnElsa.BusinessLibrary
 {
     [CslaImplementProperties]
+    [Serializable]
     public partial class BankAccount :
         BusinessBase<BankAccount>
     {
@@ -33,7 +35,6 @@ namespace LearnElsa.BusinessLibrary
             {
                 var data = new BankAccountDto
                 {
-
                     BankId = BankId,
                     AccountNumber = AccountNumber,
                     BranchId = BranchId,

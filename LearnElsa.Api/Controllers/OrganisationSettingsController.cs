@@ -1,4 +1,4 @@
-﻿using Elsa.Workflows;
+using Elsa.Workflows;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Filters;
@@ -20,11 +20,13 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using LearnElsa.BusinessLibrary;
+using Microsoft.AspNetCore.Authorization;
 
 namespace LearnElsa.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize] // Require authentication for all endpoints
     public class OrganisationSettingsController : ControllerBase
     {
         private readonly IWorkflowRuntime _runtime;
@@ -32,24 +34,35 @@ namespace LearnElsa.Api.Controllers
         private readonly IBookmarkStore _bookmarkStore;
         private readonly IWorkflowInstanceStore _workflowInstanceStore;
         private readonly IDataPortalFactory _portalFactory;
+        private readonly ITenantResolver<TenantInfo> _tenantResolver;
 
         public OrganisationSettingsController(
             IWorkflowRuntime runtime,
             IWorkflowResumer workflowResumer,
             IBookmarkStore bookmarkStore,
             IWorkflowInstanceStore workflowInstanceStore,
-            IDataPortalFactory portalFactory)
+            IDataPortalFactory portalFactory,
+            ITenantResolver<TenantInfo> tenantResolver)
         {
             _runtime = runtime;
             _workflowResumer = workflowResumer;
             _bookmarkStore = bookmarkStore;
             _workflowInstanceStore = workflowInstanceStore;
             _portalFactory = portalFactory;
+            _tenantResolver = tenantResolver;
         }
 
-        [HttpPost("start/{organisationId}")]
-        public async Task<IActionResult> StartWorkflowAsync(string organisationId)
+        private async Task<string> GetTenantIdAsync()
         {
+            var tenant = await _tenantResolver.GetTenantAsync();
+            if (tenant == null) throw new System.UnauthorizedAccessException("Tenant could not be resolved.");
+            return tenant.Id;
+        }
+
+        [HttpPost("start")]
+        public async Task<IActionResult> StartWorkflowAsync()
+        {
+            var organisationId = await GetTenantIdAsync();
             var serializer = HttpContext.RequestServices.GetRequiredService<ISerializationFormatter>();
             var applicationContext = HttpContext.RequestServices.GetRequiredService<ApplicationContext>();
             var principal = applicationContext.User;
@@ -62,7 +75,6 @@ namespace LearnElsa.Api.Controllers
                 CorrelationId = organisationId,
                 Input = new Dictionary<string, object>
                 {
-                    ["organisationId"] = organisationId,
                     ["serializedPrincipal"] = serializedPrincipal
                 }
             });
@@ -70,9 +82,10 @@ namespace LearnElsa.Api.Controllers
             return Ok(new { WorkflowInstanceId = response.WorkflowInstanceId });
         }
 
-        [HttpGet("status/{organisationId}")]
-        public async Task<IActionResult> GetStatusAsync(string organisationId)
+        [HttpGet("status")]
+        public async Task<IActionResult> GetStatusAsync()
         {
+            var organisationId = await GetTenantIdAsync();
             var instanceFilter = new WorkflowInstanceFilter
             {
                 CorrelationId = organisationId,
@@ -83,7 +96,7 @@ namespace LearnElsa.Api.Controllers
             var instance = instances.OrderByDescending(x => x.CreatedAt).FirstOrDefault();
 
             if (instance == null)
-                return NotFound($"No workflow found for Organisation ID: {organisationId}");
+                return NotFound($"No workflow found for current Organisation.");
 
             var bookmarkFilter = new BookmarkFilter { WorkflowInstanceId = instance.Id };
             var allBookmarks = await _bookmarkStore.FindManyAsync(bookmarkFilter);
@@ -92,14 +105,14 @@ namespace LearnElsa.Api.Controllers
             var activeTaskNames = allBookmarks
                 .Where(x => x.Name != null && x.Name.Contains(':'))
                 .Select(x => x.Name!.Split(':').Last())
-                .ToHashSet(); // faster lookup
+                .ToHashSet();
 
             var taskDefinitions = new[]
             {
-        new { Id = "WorkLocations", Label = "Work Locations" },
-        new { Id = "BankingDetails", Label = "Banking Details" },
-        new { Id = "StatutoryAndComplianceDetails", Label = "Statutory & Compliance Details" }
-    };
+                new { Id = "WorkLocations", Label = "Work Locations" },
+                new { Id = "BankingDetails", Label = "Banking Details" },
+                new { Id = "StatutoryAndComplianceDetails", Label = "Statutory & Compliance Details" }
+            };
 
             var taskStatuses = taskDefinitions.Select(task =>
             {
@@ -107,12 +120,10 @@ namespace LearnElsa.Api.Controllers
 
                 if (activeTaskNames.Contains(task.Id))
                 {
-                    // Bookmark exists → waiting for user → Pending
                     status = "Pending";
                 }
                 else
                 {
-                    // Bookmark removed → task already executed → Completed
                     status = "Completed";
                 }
 
@@ -124,12 +135,11 @@ namespace LearnElsa.Api.Controllers
                 };
             });
 
-            // Optional: derive a more meaningful workflow status
             var derivedWorkflowStatus = instance.Status.ToString();
 
             if (instance.Status == WorkflowStatus.Running && activeTaskNames.Any())
             {
-                derivedWorkflowStatus = "Suspended"; // your business-friendly label
+                derivedWorkflowStatus = "Suspended";
             }
 
             return Ok(new
@@ -142,9 +152,11 @@ namespace LearnElsa.Api.Controllers
             });
         }
 
-        [HttpPost("resume/{organisationId}/{taskName}")]
-        public async Task<IActionResult> ResumeTaskAsync(string organisationId, string taskName, [FromBody] JsonElement formData)
+        [HttpPost("resume/{taskName}")]
+        public async Task<IActionResult> ResumeTaskAsync(string taskName, [FromBody] JsonElement formData)
         {
+            var organisationId = await GetTenantIdAsync();
+            
             // Reconstruct the explicit bookmark name
             var bookmarkName = $"{typeof(OrganisationSettingsUserTask).FullName}:{taskName}";
             
@@ -163,7 +175,7 @@ namespace LearnElsa.Api.Controllers
             var results = await _workflowResumer.ResumeAsync(bookmarkFilter, resumeOptions);
 
             if (!results.Any())
-                return NotFound($"Task '{taskName}' not found or already completed for Organisation ID: {organisationId}");
+                return NotFound($"Task '{taskName}' not found or already completed for current Organisation.");
 
             return Ok();
         }
@@ -171,9 +183,7 @@ namespace LearnElsa.Api.Controllers
         [HttpGet("work-locations")]
         public async Task<IActionResult> GetWorkLocations()
         {
-            var locations=await _portalFactory.GetPortal<WorkLocations>().FetchAsync();
-            var banks = await _portalFactory.GetPortal<BankAccount>().FetchAsync("ZANACO", "1234567890");
-            var complianceDetails = await _portalFactory.GetPortal<StatutoryAndComplianceDetails>().FetchAsync("ORG-001");
+            var locations = await _portalFactory.GetPortal<WorkLocations>().FetchAsync();
             return Ok(locations);
         }
     }

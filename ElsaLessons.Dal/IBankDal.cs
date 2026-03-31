@@ -11,6 +11,7 @@ namespace ElsaLessons.Dal
 
     public class BankAccountDto
     {
+        public string TenantId { get; set; } = string.Empty;
         public string BankId { get; set; } = string.Empty;
         public string AccountNumber { get; set; } = string.Empty;
         public int BranchId { get; set; }

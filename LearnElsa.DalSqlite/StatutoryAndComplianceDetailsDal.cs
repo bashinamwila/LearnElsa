@@ -1,40 +1,49 @@
 using ElsaLessons.Dal;
 using Microsoft.EntityFrameworkCore;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using LearnElsa.BusinessLibrary;
 
 namespace LearnElsa.DalSqlite
 {
     public class StatutoryAndComplianceDetailsDal : IStatutoryAndComplianceDetailsDal
     {
         private readonly LearnElsaDbContext _ctx;
+        private readonly ITenantResolver<TenantInfo> _tenantResolver;
 
-        public StatutoryAndComplianceDetailsDal(LearnElsaDbContext ctx)
+        public StatutoryAndComplianceDetailsDal(LearnElsaDbContext ctx, ITenantResolver<TenantInfo> tenantResolver)
         {
             _ctx = ctx;
+            _tenantResolver = tenantResolver;
         }
 
-        public async Task<StatutoryAndComplianceDetailsDto> FetchAsync(string organisationId)
+        private async Task<string> GetTenantIdAsync()
         {
-            var entity = await _ctx.StatutoryDetails.AsNoTracking()
-                .FirstOrDefaultAsync(x => x.OrganisationId == organisationId);
-            return entity == null ? new StatutoryAndComplianceDetailsDto { OrganisationId = organisationId } : ToDto(entity);
+            var tenant = await _tenantResolver.GetTenantAsync();
+            return tenant?.Id ?? string.Empty;
+        }
+
+        public async Task<StatutoryAndComplianceDetailsDto> FetchAsync()
+        {
+            var entity = await _ctx.StatutoryDetails.AsNoTracking().FirstOrDefaultAsync();
+            return entity == null ? new StatutoryAndComplianceDetailsDto() : ToDto(entity);
         }
 
         public async Task InsertAsync(StatutoryAndComplianceDetailsDto data)
         {
+            data.TenantId = await GetTenantIdAsync();
             data.TimeStamp = GenerateNewTimeStamp();
             var entity = ToEntity(data);
             _ctx.StatutoryDetails.Add(entity);
             await _ctx.SaveChangesAsync();
-            data.TimeStamp = entity.TimeStamp;
         }
 
         public async Task UpdateAsync(StatutoryAndComplianceDetailsDto data)
         {
-            var entity = await _ctx.StatutoryDetails
-                .FirstOrDefaultAsync(x => x.OrganisationId == data.OrganisationId);
+            var entity = await _ctx.StatutoryDetails.FirstOrDefaultAsync();
             if (entity == null) return;
 
             UpdateEntityFromDto(entity, data);
@@ -44,9 +53,9 @@ namespace LearnElsa.DalSqlite
             await _ctx.SaveChangesAsync();
         }
 
-        public async Task DeleteAsync(string organisationId)
+        public async Task DeleteAsync()
         {
-            var entity = await _ctx.StatutoryDetails.FirstOrDefaultAsync(x => x.OrganisationId == organisationId);
+            var entity = await _ctx.StatutoryDetails.FirstOrDefaultAsync();
             if (entity != null)
             {
                 _ctx.StatutoryDetails.Remove(entity);
@@ -56,7 +65,7 @@ namespace LearnElsa.DalSqlite
 
         private static StatutoryAndComplianceDetailsDto ToDto(StatutoryAndComplianceDetailsEntity x) => new()
         {
-            OrganisationId = x.OrganisationId,
+            TenantId = x.TenantId,
             TPIN = x.TPIN,
             NAPSAAccountNumber = x.NAPSAAccountNumber,
             NHIMAAccountNumber = x.NHIMAAccountNumber,
@@ -65,7 +74,7 @@ namespace LearnElsa.DalSqlite
 
         private static StatutoryAndComplianceDetailsEntity ToEntity(StatutoryAndComplianceDetailsDto x) => new()
         {
-            OrganisationId = x.OrganisationId,
+            TenantId = x.TenantId,
             TPIN = x.TPIN,
             NAPSAAccountNumber = x.NAPSAAccountNumber,
             NHIMAAccountNumber = x.NHIMAAccountNumber,

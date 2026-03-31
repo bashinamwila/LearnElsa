@@ -18,7 +18,6 @@ namespace LearnElsa.Workflows.Activities
     {
         public Input<byte[]?> SerializedPrincipal { get; set; } = default!;
         public Input<string> FormDataJson { get; set; } = default!;
-        public Input<string> OrganisationId { get; set; } = default!;
         public Output<List<ValidationError>?> ValidationErrors { get; set; } = default!;
 
         protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
@@ -46,19 +45,18 @@ namespace LearnElsa.Workflows.Activities
             }
 
             var json = FormDataJson.Get(context);
-            var orgId = OrganisationId.Get(context);
 
             try
             {
                 var statutoryPortal = portal.GetPortal<StatutoryAndComplianceDetails>();
-                var statutoryDetails = await statutoryPortal.CreateAsync();
+                var statutoryDetails = await statutoryPortal.FetchAsync();
 
                 JsonCslaMapper.Map(json, statutoryDetails);
 
-                if (statutoryDetails.IsSavable)
+                if (statutoryDetails.IsDirty)
                 {
                     statutoryDetails = await statutoryDetails.SaveAsync();
-                    logger.LogInformation("Successfully saved statutory and compliance details for {OrganisationId}", orgId);
+                    logger.LogInformation("Successfully saved statutory and compliance details");
                 }
 
                 // Properly set the workflow variable
@@ -71,7 +69,7 @@ namespace LearnElsa.Workflows.Activities
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Error saving statutory and compliance details for {OrganisationId}", orgId);
+                logger.LogError(ex, "Error saving statutory and compliance details");
                 var errors = new List<ValidationError> { new() { PropertyName = "General", ErrorMessage = ex.Message } };
                 Result.Set(context, new WorkflowOperationResult { IsSuccess = false, Errors = errors });
                 ValidationErrors.Set(context, errors);

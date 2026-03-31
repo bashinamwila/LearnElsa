@@ -20,7 +20,6 @@ namespace LearnElsa.Workflows.Activities
     {
         public Input<byte[]?> SerializedPrincipal { get; set; } = default!;
         public Input<string> FormDataJson { get; set; } = default!;
-        public Input<string> OrganisationId { get; set; } = default!;
         public Output<List<ValidationError>?> ValidationErrors { get; set; } = default!;
 
         protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
@@ -48,16 +47,6 @@ namespace LearnElsa.Workflows.Activities
             }
 
             var json = FormDataJson.Get(context);
-            var orgIdString = OrganisationId.Get(context);
-
-            // Create a deterministic Guid from the OrganisationId string (e.g., "ORG-007")
-            // because WorkLocation.OrganisationId is a Guid.
-            Guid orgGuid;
-            using (var md5 = MD5.Create())
-            {
-                var hash = md5.ComputeHash(Encoding.UTF8.GetBytes(orgIdString));
-                orgGuid = new Guid(hash);
-            }
 
             try
             {
@@ -68,8 +57,7 @@ namespace LearnElsa.Workflows.Activities
 
                 if (dataNode.TryGetProperty("workLocations", out var locationsArray) && locationsArray.ValueKind == JsonValueKind.Array)
                 {
-                    logger.LogInformation("Processing {Count} work locations for Organisation {OrganisationId} (Guid: {OrgGuid})", 
-                        locationsArray.GetArrayLength(), orgIdString, orgGuid);
+                    logger.LogInformation("Processing {Count} work locations", locationsArray.GetArrayLength());
 
                     foreach (var locationElement in locationsArray.EnumerateArray())
                     {
@@ -80,10 +68,8 @@ namespace LearnElsa.Workflows.Activities
                         // 2. Map properties from JSON element to the CSLA object
                         JsonCslaMapper.Map(locationElement.GetRawText(), workLocation, logger);
                         
-                        // Ensure the OrganisationId is set correctly as a Guid
-                        workLocation.OrganisationId = orgGuid;
-
                         // 3. Save the WorkLocation using WorkLocationUpdater (CommandBase)
+                        // The TenantId is handled automatically by the DAL now.
                         await portal.GetPortal<WorkLocationUpdater>().ExecuteAsync(workLocation);
                         
                         logger.LogInformation("Successfully saved work location: {LocationName}", workLocation.Name);
@@ -100,7 +86,7 @@ namespace LearnElsa.Workflows.Activities
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Error saving work locations for {OrganisationId}", orgIdString);
+                logger.LogError(ex, "Error saving work locations");
                 var errors = new List<ValidationError> { new() { PropertyName = "General", ErrorMessage = ex.Message } };
                 Result.Set(context, new WorkflowOperationResult { IsSuccess = false, Errors = errors });
                 ValidationErrors.Set(context, errors);

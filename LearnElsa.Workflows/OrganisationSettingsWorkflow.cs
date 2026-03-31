@@ -19,7 +19,6 @@ namespace LearnElsa.Workflows
             
             // Shared variables
             var serializedPrincipal = builder.WithVariable<byte[]>().WithName("serializedPrincipal");
-            var organisationId = builder.WithVariable<string>().WithName("organisationId");
             
             // Form Data variables (captured from UserTasks)
             var organisationFormData = builder.WithVariable<string>().WithName("organisationFormData");
@@ -28,20 +27,15 @@ namespace LearnElsa.Workflows
 
             builder.Root = new Sequence
             {
-                Variables = { serializedPrincipal, organisationId, organisationFormData, bankingFormData, statutoryFormData },
+                Variables = { serializedPrincipal, organisationFormData, bankingFormData, statutoryFormData },
                 Activities =
                 {
-                    new SetVariable
-                    {
-                        Variable = organisationId,
-                        Value = new(context => context.GetInput<string>("organisationId"))
-                    },
                     new SetVariable
                     {
                         Variable = serializedPrincipal,
                         Value = new(context => context.GetInput<byte[]>("serializedPrincipal"))
                     },
-                    new Elsa.Workflows.Activities.Parallel
+                    new Parallel
                     {
                         Id = "SettingsParallel",
                         Activities =
@@ -61,7 +55,6 @@ namespace LearnElsa.Workflows
                                     {
                                         Id = "SaveWorkLocationsActivity",
                                         SerializedPrincipal = new(serializedPrincipal),
-                                        OrganisationId = new(organisationId),
                                         FormDataJson = new(organisationFormData)
                                     }
                                 }
@@ -100,7 +93,6 @@ namespace LearnElsa.Workflows
                                     {
                                         Id = "SaveStatutoryDetailsActivity",
                                         SerializedPrincipal = new(serializedPrincipal),
-                                        OrganisationId = new(organisationId),
                                         FormDataJson = new(statutoryFormData)
                                     }
                                 }

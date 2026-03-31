@@ -6,7 +6,7 @@ namespace LearnElsa.DalSqlite
     public class WorkLocationEntity
     {
         public int Id { get; set; }
-        public Guid OrganisationId { get; set; }
+        public string TenantId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         public decimal Latitude { get; set; }
@@ -24,6 +24,8 @@ namespace LearnElsa.DalSqlite
     public class BankAccountEntity
     {
         [Key]
+        public string TenantId { get; set; } = string.Empty;
+        [Key]
         public string BankId { get; set; } = string.Empty;
         [Key]
         public string AccountNumber { get; set; } = string.Empty;
@@ -35,10 +37,27 @@ namespace LearnElsa.DalSqlite
     public class StatutoryAndComplianceDetailsEntity
     {
         [Key]
-        public string OrganisationId { get; set; } = string.Empty;
+        public string TenantId { get; set; } = string.Empty;
         public string TPIN { get; set; } = string.Empty;
         public string NAPSAAccountNumber { get; set; } = string.Empty;
         public string NHIMAAccountNumber { get; set; } = string.Empty;
         public byte[] TimeStamp { get; set; } = Array.Empty<byte>();
+    }
+
+    public class OrganisationEntity
+    {
+        [Key]
+        public string OrganisationId { get; set; } = string.Empty;
+        public string OrganisationName { get; set; } = string.Empty;
+        public byte[] TimeStamp { get; set; } = Array.Empty<byte>();
+    }
+
+    public class UserEntity
+    {
+        [Key]
+        public string UserId { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty; // In a real app, use hashing
+        public string OrganisationId { get; set; } = string.Empty;
     }
 }
