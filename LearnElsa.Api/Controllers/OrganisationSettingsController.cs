@@ -22,6 +22,9 @@ using System.Threading.Tasks;
 using LearnElsa.BusinessLibrary;
 using Microsoft.AspNetCore.Authorization;
 
+using Elsa.Workflows.Runtime.Requests;
+using Elsa.Workflows.Runtime.Stimuli;
+
 namespace LearnElsa.Api.Controllers
 {
     [ApiController]
@@ -35,6 +38,7 @@ namespace LearnElsa.Api.Controllers
         private readonly IWorkflowInstanceStore _workflowInstanceStore;
         private readonly IDataPortalFactory _portalFactory;
         private readonly ITenantResolver<TenantInfo> _tenantResolver;
+        private readonly IStimulusSender _stimulusSender;
 
         public OrganisationSettingsController(
             IWorkflowRuntime runtime,
@@ -42,7 +46,8 @@ namespace LearnElsa.Api.Controllers
             IBookmarkStore bookmarkStore,
             IWorkflowInstanceStore workflowInstanceStore,
             IDataPortalFactory portalFactory,
-            ITenantResolver<TenantInfo> tenantResolver)
+            ITenantResolver<TenantInfo> tenantResolver,
+            IStimulusSender stimulusSender)
         {
             _runtime = runtime;
             _workflowResumer = workflowResumer;
@@ -50,6 +55,7 @@ namespace LearnElsa.Api.Controllers
             _workflowInstanceStore = workflowInstanceStore;
             _portalFactory = portalFactory;
             _tenantResolver = tenantResolver;
+            _stimulusSender = stimulusSender;
         }
 
         private async Task<string> GetTenantIdAsync()
@@ -59,27 +65,47 @@ namespace LearnElsa.Api.Controllers
             return tenant.Id;
         }
 
+        [HttpPost("complete-onboarding")]
+        public async Task<IActionResult> CompleteOnboardingAsync()
+        {
+            var organisationId = await GetTenantIdAsync();
+            
+            await _stimulusSender.SendAsync("Elsa.Event", new EventStimulus("CompleteOnboarding"), new StimulusMetadata
+            {
+                CorrelationId = organisationId
+            });
+
+            return Ok();
+        }
+
         [HttpPost("start")]
         public async Task<IActionResult> StartWorkflowAsync()
         {
-            var organisationId = await GetTenantIdAsync();
-            var serializer = HttpContext.RequestServices.GetRequiredService<ISerializationFormatter>();
-            var applicationContext = HttpContext.RequestServices.GetRequiredService<ApplicationContext>();
-            var principal = applicationContext.User;
-            var serializedPrincipal = serializer.Serialize(principal);
-
-            var client = await _runtime.CreateClientAsync();
-            var response = await client.CreateAndRunInstanceAsync(new CreateAndRunWorkflowInstanceRequest
+            try
             {
-                WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionId("OrganisationSettingsWorkflow"),
-                CorrelationId = organisationId,
-                Input = new Dictionary<string, object>
-                {
-                    ["serializedPrincipal"] = serializedPrincipal
-                }
-            });
+                var organisationId = await GetTenantIdAsync();
+                var serializer = HttpContext.RequestServices.GetRequiredService<ISerializationFormatter>();
+                var applicationContext = HttpContext.RequestServices.GetRequiredService<ApplicationContext>();
+                var principal = applicationContext.User;
+                var serializedPrincipal = serializer.Serialize(principal);
 
-            return Ok(new { WorkflowInstanceId = response.WorkflowInstanceId });
+                var client = await _runtime.CreateClientAsync();
+                var response = await client.CreateAndRunInstanceAsync(new CreateAndRunWorkflowInstanceRequest
+                {
+                    WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionId("OrganisationSettingsWorkflow"),
+                    CorrelationId = organisationId,
+                    Input = new Dictionary<string, object>
+                    {
+                        ["serializedPrincipal"] = serializedPrincipal
+                    }
+                });
+
+                return Ok(new { WorkflowInstanceId = response.WorkflowInstanceId });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Error = ex.Message, StackTrace = ex.StackTrace });
+            }
         }
 
         [HttpGet("status")]
@@ -135,18 +161,11 @@ namespace LearnElsa.Api.Controllers
                 };
             });
 
-            var derivedWorkflowStatus = instance.Status.ToString();
-
-            if (instance.Status == WorkflowStatus.Running && activeTaskNames.Any())
-            {
-                derivedWorkflowStatus = "Suspended";
-            }
-
             return Ok(new
             {
                 OrganisationId = organisationId,
                 WorkflowInstanceId = instance.Id,
-                WorkflowStatus = derivedWorkflowStatus,
+                WorkflowStatus = instance.SubStatus.ToString(),
                 Tasks = taskStatuses,
                 AllBookmarks = allBookmarks.Select(x => new { x.Name, x.Id }).ToList()
             });

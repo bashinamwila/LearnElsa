@@ -1,13 +1,18 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.Tokens;
 using System;
-using System.Collections.Generic;
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using LearnElsa.DalSqlite;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using System.Collections.Generic;
+using LearnElsa.BusinessLibrary;
+using Csla;
+using Elsa.Common.Multitenancy;
+using Elsa.Tenants;
+using Elsa.Identity.Contracts;
+using Elsa.Identity.Entities;
 
 namespace LearnElsa.Api.Controllers
 {
@@ -15,40 +20,48 @@ namespace LearnElsa.Api.Controllers
     [Route("api/[controller]")]
     public class LoginController : ControllerBase
     {
-        private readonly LearnElsaDbContext _dbContext;
+        private readonly IDataPortal<LearnElsa.BusinessLibrary.User> _userPortal;
+        private readonly ITenantStore _tenantStore;
+        private readonly IAccessTokenIssuer _accessTokenIssuer;
 
-        public LoginController(LearnElsaDbContext dbContext)
+        public LoginController(IDataPortal<LearnElsa.BusinessLibrary.User> userPortal, ITenantStore tenantStore, IAccessTokenIssuer accessTokenIssuer)
         {
-            _dbContext = dbContext;
+            _userPortal = userPortal;
+            _tenantStore = tenantStore;
+            _accessTokenIssuer = accessTokenIssuer;
         }
 
         [HttpPost]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            // Simple dummy authentication
-            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.UserName == request.UserName && u.Password == request.Password);
+            // Use CSLA Business Object for authentication
+            var userEntity = await _userPortal.FetchAsync(request.UserName, request.Password);
 
-            if (user == null)
+            if (string.IsNullOrEmpty(userEntity.UserId))
                 return Unauthorized("Invalid username or password.");
 
-            var tokenHandler = new JwtSecurityTokenHandler();
-            var key = Encoding.ASCII.GetBytes("secret-signing-key-for-samples-only-256-bits-minimum");
-            
-            var tokenDescriptor = new SecurityTokenDescriptor
+            // 1. Pattern: Ensure Tenant exists in Elsa's ITenantStore
+            var elsaTenant = await _tenantStore.FindAsync(userEntity.TenantId);
+            if (elsaTenant == null)
             {
-                Subject = new ClaimsIdentity(new[]
-                {
-                    new Claim(ClaimTypes.Name, user.UserName),
-                    new Claim("TenantId", user.OrganisationId) // This is what our Resolver uses
-                }),
-                Expires = DateTime.UtcNow.AddDays(7),
-                SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
+                await _tenantStore.AddAsync(new Tenant 
+                { 
+                    Id = userEntity.TenantId, 
+                    Name = userEntity.OrganisationName 
+                });
+            }
+
+            // 2. Map to Elsa User and Issue Token using Elsa's Issuer
+            var elsaUser = new Elsa.Identity.Entities.User
+            {
+                Id = userEntity.UserId,
+                Name = userEntity.UserName,
+                TenantId = userEntity.TenantId
             };
 
-            var token = tokenHandler.CreateToken(tokenDescriptor);
-            var tokenString = tokenHandler.WriteToken(token);
+            var tokens = await _accessTokenIssuer.IssueTokensAsync(elsaUser);
 
-            return Ok(new { Token = tokenString });
+            return Ok(new { Token = tokens.AccessToken });
         }
     }
 

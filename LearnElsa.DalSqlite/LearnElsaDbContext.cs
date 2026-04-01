@@ -25,42 +25,28 @@ namespace LearnElsa.DalSqlite
             modelBuilder.Entity<BankAccountEntity>()
                 .HasKey(b => new { b.TenantId, b.BankId, b.AccountNumber });
 
-            // Global Query Filters for Multitenancy
-            // Note: In a real app, you might want to handle the async resolution differently 
-            // but for simple query filtering we assume it's available or null.
-            
-            // We can't await in OnModelCreating, so we use a sync approach or a service
-            // However, EF Core filters usually work best with a property on the context.
-            
             modelBuilder.Entity<WorkLocationEntity>().HasQueryFilter(x => x.TenantId == GetCurrentTenantId());
             modelBuilder.Entity<BankAccountEntity>().HasQueryFilter(x => x.TenantId == GetCurrentTenantId());
             modelBuilder.Entity<StatutoryAndComplianceDetailsEntity>().HasQueryFilter(x => x.TenantId == GetCurrentTenantId());
 
             modelBuilder.Entity<OrganisationEntity>().HasData(
-                new OrganisationEntity { OrganisationId = "ORG-001", OrganisationName = "Acme Corp" },
-                new OrganisationEntity { OrganisationId = "ORG-002", OrganisationName = "Globex Corp" }
+                new OrganisationEntity { TenantId = "ORG-001", OrganisationName = "Acme Corp" },
+                new OrganisationEntity { TenantId = "ORG-002", OrganisationName = "Globex Corp" }
             );
 
             modelBuilder.Entity<UserEntity>().HasData(
-                new UserEntity { UserId = "user1", UserName = "admin1", Password = "password123", OrganisationId = "ORG-001" },
-                new UserEntity { UserId = "user2", UserName = "admin2", Password = "password456", OrganisationId = "ORG-002" }
+                new UserEntity { UserId = "user1", UserName = "admin1", Password = "password123", TenantId = "ORG-001" },
+                new UserEntity { UserId = "user2", UserName = "admin2", Password = "password456", TenantId = "ORG-002" }
             );
         }
 
         private string GetCurrentTenantId()
         {
-            // Note: Since ITenantResolver.GetTenantAsync is async, 
-            // and query filters need a synchronous value, 
-            // we'd typically use a Scoped service that holds the resolved tenant ID.
-            // For this sample, we'll try to get it synchronously if possible or return empty.
-            
             var tenantTask = _tenantResolver.GetTenantAsync();
             if (tenantTask.IsCompleted)
             {
                 return tenantTask.Result?.Id ?? string.Empty;
             }
-            
-            // Fallback for migrations or initialization
             return string.Empty;
         }
     }

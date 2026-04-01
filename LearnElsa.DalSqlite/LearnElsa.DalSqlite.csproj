@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ElsaLessons.Dal\ElsaLessons.Dal.csproj" />
+    <ProjectReference Include="..\LearnElsa.BusinessLibrary\LearnElsa.BusinessLibrary.csproj" />
   </ItemGroup>
 
 </Project>

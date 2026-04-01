@@ -35,7 +35,7 @@ namespace LearnElsa.Workflows
                         Variable = serializedPrincipal,
                         Value = new(context => context.GetInput<byte[]>("serializedPrincipal"))
                     },
-                    new Parallel
+                    new Elsa.Workflows.Activities.Parallel
                     {
                         Id = "SettingsParallel",
                         Activities =
@@ -99,7 +99,11 @@ namespace LearnElsa.Workflows
                             }
                         }
                     },
-                    new WriteLine("Organisation settings completed!")
+                    new Event("CompleteOnboarding")
+                    {
+                        Id = "CompleteOnboardingEvent"
+                    },
+                    new WriteLine("Organisation Settings Completed")
                 }
             };
         }

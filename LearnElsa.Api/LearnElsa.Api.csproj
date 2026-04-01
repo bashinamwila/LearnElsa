@@ -10,6 +10,8 @@
     <PackageReference Include="Csla.AspNetCore" Version="10.0.0" />
     <PackageReference Include="Elsa" Version="3.6.0" />
     <PackageReference Include="Elsa.Identity" Version="3.6.0" />
+    <PackageReference Include="Elsa.Tenants" Version="3.6.0" />
+    <PackageReference Include="Elsa.Tenants.AspNetCore" Version="3.6.0" />
     <PackageReference Include="Elsa.Workflows.Api" Version="3.6.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.5" />

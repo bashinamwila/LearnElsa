@@ -19,7 +19,7 @@ namespace LearnElsa.BusinessLibrary
         private async Task FetchAsync(string organisationId, [Inject] IWorkLocationDal dal,
             [Inject] IChildDataPortal<WorkLocation> portal)
         {
-            var data = await dal.FetchAsync(organisationId);
+            var data = await dal.FetchAsync();
             foreach (var item in data)
             {
                 // Note: WorkLocation needs a child fetch if it's used as a child

@@ -1,31 +1,31 @@
 @LearnElsa.Api_HostAddress = http://localhost:5003
 
-GET {{LearnElsa.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
-
-POST {{LearnElsa.Api_HostAddress}}/api/salaryadvanceapprovalworkflow/submit-application/1495/Dennis/5000
-
-###
-
-POST {{LearnElsa.Api_HostAddress}}/api/salaryadvanceapprovalworkflow/approve-application/1495/false
-
-
-###
-POST {{LearnElsa.Api_HostAddress}}/api/helloworkflow/start-workflow/Dennis
-
-
-### Start Organisation Settings Workflow
-POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/start/ORG-001
-
-### Get Organisation Settings Workflow Status
-GET {{LearnElsa.Api_HostAddress}}/api/organisationsettings/status/ORG-001
-Accept: application/json
-
-### Resume Work Locations Task
-POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/ORG-001/WorkLocations
+### Login as Admin 1 (ORG-001)
+# @name login
+POST {{LearnElsa.Api_HostAddress}}/api/login
 Content-Type: application/json
+
+{
+  "userName": "admin1",
+  "password": "password123"
+}
+
+###
+@authToken = {{login.response.body.token}}
+
+### Start Organisation Settings Workflow (Secured)
+POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/start
+Authorization: Bearer {{authToken}}
+
+### Get Organisation Settings Workflow Status (Secured)
+GET {{LearnElsa.Api_HostAddress}}/api/organisationsettings/status
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+### Resume Work Locations Task (Secured)
+POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/WorkLocations
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
 
 {
   "data": {
@@ -44,9 +44,10 @@ Content-Type: application/json
   }
 }
 
-### Resume Banking Details Task
-POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/ORG-001/BankingDetails
+### Resume Banking Details Task (Secured)
+POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/BankingDetails
 Content-Type: application/json
+Authorization: Bearer {{authToken}}
 
 {
   "data": {
@@ -57,9 +58,10 @@ Content-Type: application/json
   }
 }
 
-### Resume Statutory And Compliance Details Task
-POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/ORG-001/StatutoryAndComplianceDetails
+### Resume Statutory And Compliance Details Task (Secured)
+POST {{LearnElsa.Api_HostAddress}}/api/organisationsettings/resume/StatutoryAndComplianceDetails
 Content-Type: application/json
+Authorization: Bearer {{authToken}}
 
 {
   "data": {
@@ -68,7 +70,3 @@ Content-Type: application/json
     "NHIMAAccountNumber": "NHI-112233"
   }
 }
-
-### Worklocations
-GET {{LearnElsa.Api_HostAddress}}/api/organisationsettings/work-locations
-

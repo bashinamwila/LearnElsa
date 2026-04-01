@@ -17,13 +17,10 @@ namespace LearnElsa.Workflows
             var tenant = await _tenantResolver.GetTenantAsync();
             if (tenant != null)
             {
-                return new TenantResolverResult
-                {
-                    TenantId = tenant.Id
-                };
+                return TenantResolverResult.Resolved(tenant.Id);
             }
 
-            return new TenantResolverResult();
+            return TenantResolverResult.Unresolved();
         }
     }
 }

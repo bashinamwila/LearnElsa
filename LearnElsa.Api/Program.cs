@@ -9,10 +9,12 @@ using Microsoft.EntityFrameworkCore;
 using Elsa.Persistence.EFCore.Extensions;
 using Elsa.Persistence.EFCore.Modules.Management;
 using Elsa.Persistence.EFCore.Modules.Runtime;
+using Elsa.Persistence.EFCore.Modules.Tenants;
 using Elsa.Persistence.EFCore.Sqlite;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using Elsa.Common.Multitenancy;
+using Elsa.Tenants.Extensions;
+using Elsa.Tenants.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,24 +26,11 @@ var dbConnection = "Data Source=LearnElsa.db";
 // Add services to the container.
 builder.Services.AddDbContext<LearnElsaDbContext>(options => options.UseSqlite(dbConnection));
 
-// JWT Authentication
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = false,
-            ValidateAudience = false,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("secret-signing-key-for-samples-only-256-bits-minimum"))
-        };
-    });
-
 builder.Services.AddScoped<IWorkLocationDal, WorkLocationDal>();
 builder.Services.AddScoped<IBankDal, BankDal>();
 builder.Services.AddScoped<IStatutoryAndComplianceDetailsDal, StatutoryAndComplianceDetailsDal>();
 builder.Services.AddScoped<IOrganisationDal, OrganisationDal>();
+builder.Services.AddScoped<IUserDal, UserDal>();
 
 builder.Services.AddScoped<LearnElsa.BusinessLibrary.ITenantResolver<LearnElsa.BusinessLibrary.TenantInfo>, LearnElsa.BusinessLibrary.TenantResolver>();
 
@@ -49,6 +38,10 @@ builder.Services.AddElsa(Elsa =>
 {
     Elsa.UseTenants(tenants =>
     {
+        tenants.UseTenantManagement(management => 
+        {
+            management.UseEntityFrameworkCore(ef => ef.UseSqlite(elsaConnection));
+        });
         tenants.ConfigureMultitenancy(options =>
         {
             options.TenantResolverPipelineBuilder.Append<LearnElsa.Workflows.TenantResolver>();
@@ -60,7 +53,6 @@ builder.Services.AddElsa(Elsa =>
         m.UseEntityFrameworkCore(ef =>
         {
             ef.UseSqlite(elsaConnection);
-            ef.UseMultitenancy();
         });
     });
     
@@ -69,7 +61,6 @@ builder.Services.AddElsa(Elsa =>
         r.UseEntityFrameworkCore(ef =>
         {
             ef.UseSqlite(elsaConnection);
-            ef.UseMultitenancy();
         });
     });
     Elsa.AddWorkflow<HelloWorkflow>();
@@ -85,12 +76,19 @@ builder.Services.AddElsa(Elsa =>
     Elsa.UseWorkflowsApi();
     Elsa.UseRealTimeWorkflows();
     
-    // Identity for Hubs
+    // Identity for Hubs and API
     Elsa.UseIdentity(identity =>
     {
-        identity.TokenOptions = options => options.SigningKey = "secret-signing-key-for-samples-only-256-bits-minimum";
+        identity.TokenOptions = options => 
+        {
+            options.SigningKey = "secret-signing-key-for-samples-only-256-bits-minimum";
+            options.TenantIdClaimsType = "TenantId";
+            options.Issuer = "LearnElsa";
+            options.Audience = "LearnElsa";
+        };
         identity.UseAdminUserProvider();
     });
+    // This registers the "Jwt-or-ApiKey" scheme
     Elsa.UseDefaultAuthentication(auth => auth.UseAdminApiKey());
 });
 
@@ -117,8 +115,13 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 
-app.UseAuthentication(); // Added authentication
+app.UseWorkflowsApi(); // This initializes FastEndpoints for Elsa
+
+app.UseAuthentication(); // Provided by Elsa's UseDefaultAuthentication
 app.UseAuthorization();
+
+// Multitenancy middleware
+app.UseTenants();
 
 app.MapControllers();
 

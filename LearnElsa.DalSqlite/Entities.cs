@@ -47,7 +47,7 @@ namespace LearnElsa.DalSqlite
     public class OrganisationEntity
     {
         [Key]
-        public string OrganisationId { get; set; } = string.Empty;
+        public string TenantId { get; set; } = string.Empty;
         public string OrganisationName { get; set; } = string.Empty;
         public byte[] TimeStamp { get; set; } = Array.Empty<byte>();
     }
@@ -57,7 +57,7 @@ namespace LearnElsa.DalSqlite
         [Key]
         public string UserId { get; set; } = string.Empty;
         public string UserName { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty; // In a real app, use hashing
-        public string OrganisationId { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty; 
+        public string TenantId { get; set; } = string.Empty;
     }
 }

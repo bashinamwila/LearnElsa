@@ -13,14 +13,14 @@ namespace LearnElsa.DalSqlite
             _ctx = ctx;
         }
 
-        public async Task<OrganisationDto> FetchAsync(string organisationId)
+        public async Task<OrganisationDto> FetchAsync(string tenantId)
         {
-            var entity = await _ctx.Organisations.AsNoTracking().FirstOrDefaultAsync(x => x.OrganisationId == organisationId);
+            var entity = await _ctx.Organisations.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == tenantId);
             if (entity == null) return null!;
 
             return new OrganisationDto
             {
-                OrganisationId = entity.OrganisationId,
+                OrganisationId = entity.TenantId,
                 OrganisationName = entity.OrganisationName,
                 TimeStamp = entity.TimeStamp
             };
